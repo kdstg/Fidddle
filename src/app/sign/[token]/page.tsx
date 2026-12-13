@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { RecipientWorkspace } from "@/components/editor/RecipientWorkspace";
+import { RecipientSigningClient } from "@/components/editor/RecipientSigningClient";
 import {
   normalizeDocumentStatus,
   normalizeFieldType,
@@ -61,7 +61,7 @@ export default async function SignPage({ params }: PageProps) {
   );
 
   return (
-    <RecipientWorkspace
+    <RecipientSigningClient
       file={recipient.document.completedFile || recipient.document.originalFile}
       documentName={recipient.document.title}
       senderName={recipient.document.senderName || "Document Sender"}

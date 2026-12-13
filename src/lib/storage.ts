@@ -40,7 +40,11 @@ export async function uploadPdfBuffer(
   const cleanName = sanitizePdfFilename(filename);
   const uniqueName = `${Date.now()}-${cleanName}`;
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (
+    process.env.BLOB_READ_WRITE_TOKEN ||
+    process.env.BLOB_STORE_ID ||
+    process.env.VERCEL
+  ) {
     const blob = await put(`documents/${uniqueName}`, buffer, {
       access: "public",
       contentType: "application/pdf",

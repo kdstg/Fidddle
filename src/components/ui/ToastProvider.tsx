@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/polyfills";
 import React, { createContext, useCallback, useContext, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { X } from "lucide-react";

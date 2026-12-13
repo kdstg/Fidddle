@@ -1,15 +1,28 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { LandingPage } from "@/components/landing/LandingPage";
-import {
-  SenderConfirmPayload,
-  SenderWorkspace,
-} from "@/components/editor/SenderWorkspace";
+import type { SenderConfirmPayload } from "@/components/editor/SenderWorkspace";
 import { SignLinkModal } from "@/components/modals/SignLinkModal";
 import { DocumentDetailModal } from "@/components/modals/DocumentDetailModal";
-import { DocumentPreviewModal } from "@/components/modals/DocumentPreviewModal";
 import { useToast } from "@/components/ui/ToastProvider";
+
+const SenderWorkspace = dynamic(
+  () =>
+    import("@/components/editor/SenderWorkspace").then(
+      (mod) => mod.SenderWorkspace
+    ),
+  { ssr: false }
+);
+
+const DocumentPreviewModal = dynamic(
+  () =>
+    import("@/components/modals/DocumentPreviewModal").then(
+      (mod) => mod.DocumentPreviewModal
+    ),
+  { ssr: false }
+);
 import { DocumentLog, SignatureField } from "@/types/document";
 import {
   formatDocumentTimestamp,

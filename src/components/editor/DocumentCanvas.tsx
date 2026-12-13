@@ -1,7 +1,8 @@
 "use client";
 
+import "@/lib/polyfills";
 import React, { useEffect, useRef, useState } from "react";
-import * as pdfjs from "pdfjs-dist";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { Calendar, PenTool, Stamp, Type, X } from "lucide-react";
 import { FieldType, SignatureField } from "@/types/document";
 

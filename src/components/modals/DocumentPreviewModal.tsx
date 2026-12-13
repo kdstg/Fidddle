@@ -1,8 +1,9 @@
 "use client";
 
+import "@/lib/polyfills";
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import * as pdfjs from "pdfjs-dist";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { SignatureField } from "@/types/document";
 import { Button } from "@/components/ui/Button";

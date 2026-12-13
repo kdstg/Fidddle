@@ -1,18 +1,25 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Download, FileText, Upload } from "lucide-react";
 import { SignatureField } from "@/types/document";
-import {
-  SenderConfirmPayload,
-  SenderWorkspace,
-} from "./SenderWorkspace";
-import { RecipientWorkspace } from "./RecipientWorkspace";
+import type { SenderConfirmPayload } from "./SenderWorkspace";
 import { Button } from "@/components/ui/Button";
 import { FidddleLogo } from "@/components/ui/FidddleLogo";
 import { useToast } from "@/components/ui/ToastProvider";
 import { exportSignedPdf } from "@/utils/pdfExporter";
+
+const SenderWorkspace = dynamic(
+  () => import("./SenderWorkspace").then((mod) => mod.SenderWorkspace),
+  { ssr: false }
+);
+
+const RecipientWorkspace = dynamic(
+  () => import("./RecipientWorkspace").then((mod) => mod.RecipientWorkspace),
+  { ssr: false }
+);
 
 type DemoStep = "upload" | "sender" | "recipient" | "completed";
 
