@@ -48,10 +48,11 @@ export async function GET() {
     );
   } catch (error: unknown) {
     console.error("Error fetching documents:", error);
-    const message =
-      error instanceof Error ? error.message : "Internal Server Error";
     return NextResponse.json(
-      { success: false, error: message },
+      {
+        success: false,
+        error: "Unable to load workspace documents. Please try again.",
+      },
       { status: 500 }
     );
   }
@@ -155,10 +156,11 @@ export async function POST(req: Request) {
     return response;
   } catch (error: unknown) {
     console.error("Error creating document:", error);
-    const message =
-      error instanceof Error ? error.message : "Internal Server Error";
     return NextResponse.json(
-      { success: false, error: message },
+      {
+        success: false,
+        error: "Unable to create signing link. Please try again.",
+      },
       { status: 500 }
     );
   }

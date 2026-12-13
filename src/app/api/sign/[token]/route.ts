@@ -56,7 +56,7 @@ export async function GET(_req: Request, context: RouteContext) {
   } catch (error) {
     console.error("Error fetching signing payload:", error);
     return NextResponse.json(
-      { error: "Internal Server Error" },
+      { error: "Unable to load signing request. Please try again." },
       { status: 500 }
     );
   }
@@ -140,7 +140,7 @@ export async function POST(req: Request, context: RouteContext) {
   } catch (error) {
     console.error("Error submitting signatures:", error);
     return NextResponse.json(
-      { error: "Internal Server Error" },
+      { error: "Unable to save completed signature. Please try again." },
       { status: 500 }
     );
   }

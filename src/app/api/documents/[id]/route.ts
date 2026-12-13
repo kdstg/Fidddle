@@ -51,10 +51,11 @@ export async function PATCH(req: Request, context: RouteContext) {
     });
   } catch (error: unknown) {
     console.error("Error updating document:", error);
-    const message =
-      error instanceof Error ? error.message : "Failed to update document.";
     return NextResponse.json(
-      { success: false, error: message },
+      {
+        success: false,
+        error: "Unable to update document status. Please try again.",
+      },
       { status: 500 }
     );
   }
@@ -92,10 +93,11 @@ export async function DELETE(_req: Request, context: RouteContext) {
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error("Error deleting document:", error);
-    const message =
-      error instanceof Error ? error.message : "Failed to delete document.";
     return NextResponse.json(
-      { success: false, error: message },
+      {
+        success: false,
+        error: "Unable to delete document. Please try again.",
+      },
       { status: 500 }
     );
   }

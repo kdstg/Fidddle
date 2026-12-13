@@ -62,7 +62,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
         <div
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 w-full max-w-[calc(100vw-2rem)] sm:w-auto pointer-events-none px-4"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 w-full max-w-[min(420px,calc(100vw-32px))] pointer-events-none"
         >
           <AnimatePresence mode="popLayout">
             {toasts.map((item) => (
@@ -73,13 +73,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.98 }}
                 transition={{ duration: 0.24, ease: FID_EASE }}
-                className="pointer-events-auto fid-glass-overlay rounded-full pl-4 pr-2.5 py-2.5 flex items-center gap-2.5 max-w-md"
+                className="pointer-events-auto fid-glass-overlay w-full sm:w-auto max-w-[min(420px,calc(100vw-32px))] rounded-[20px] pl-4 pr-2.5 py-2.5 flex items-center gap-2.5"
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${dotColor(item.kind)}`}
                   aria-hidden="true"
                 />
-                <span className="text-[13px] font-medium text-[#111318] leading-snug">
+                <span className="text-[13px] font-medium text-[#111318] leading-snug break-words whitespace-normal line-clamp-3 min-w-0 flex-1">
                   {item.message}
                 </span>
                 <button

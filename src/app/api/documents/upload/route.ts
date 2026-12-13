@@ -75,11 +75,12 @@ export async function POST(req: Request) {
         { status: 503 }
       );
     }
-    const message =
-      error instanceof Error ? error.message : "Upload failed.";
     console.error("Upload error:", error);
     return NextResponse.json(
-      { success: false, error: message },
+      {
+        success: false,
+        error: "Unable to upload PDF. Please try again.",
+      },
       { status: 500 }
     );
   }

@@ -171,7 +171,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="relative min-h-dvh w-full bg-[#F8F9FC] text-[#111318] flex flex-col justify-between p-4 sm:p-8 overflow-x-hidden select-none"
+      className="relative min-h-dvh w-full bg-[#F8F9FC] text-[#111318] flex flex-col justify-between px-4 sm:px-6 lg:px-8 py-4 sm:py-5 overflow-x-hidden select-none"
     >
       <input
         ref={fileInputRef}
@@ -182,7 +182,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       />
 
       {/* Top Floating Utility Bar */}
-      <header className="relative z-20 w-full max-w-[1280px] mx-auto flex items-center justify-between gap-3">
+      <header className="relative z-20 w-full flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Button
             variant="paper"
@@ -274,7 +274,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 w-full max-w-[1280px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[rgba(17,19,24,0.48)]">
+      <footer className="relative z-10 w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[rgba(17,19,24,0.48)]">
         <div className="flex items-center gap-1.5">
           <Lock size={12} strokeWidth={1.75} />
           <span>Supports .pdf · 25MB max · Private browser workspace</span>
