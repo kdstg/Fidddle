@@ -4,13 +4,13 @@ import "@/lib/polyfills";
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Download, RefreshCw, X } from "lucide-react";
 import { SignatureField } from "@/types/document";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 
 if (typeof window !== "undefined") {
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf-worker-wrapper.mjs";
 }
 
 export interface DocumentPreviewModalProps {
@@ -38,6 +38,8 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
     doc: pdfjs.PDFDocumentProxy | null;
     error: string | null;
   } | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [pageDims, setPageDims] = useState<{ width: number; height: number } | null>(
@@ -46,6 +48,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
 
   const pdfDoc = isOpen && fileUrl && loadedDoc?.source === fileUrl ? loadedDoc.doc : null;
   const loadError = isOpen && fileUrl && loadedDoc?.source === fileUrl ? loadedDoc.error : null;
+  const displayError = loadError || renderError;
 
   useEffect(() => {
     if (!isOpen || !fileUrl) return;
@@ -63,16 +66,21 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         }
         if (!cancelled) {
           setLoadedDoc({ source: fileUrl, doc, error: null });
+          setRenderError(null);
           setCurrentPage(1);
           setTotalPages(doc.numPages);
         }
       } catch (err) {
         console.error("Preview PDF load error:", err);
         if (!cancelled) {
+          const msg =
+            err instanceof Error && err.message
+              ? err.message
+              : "Unable to render PDF preview for this file.";
           setLoadedDoc({
             source: fileUrl,
             doc: null,
-            error: "Unable to render PDF preview for this file.",
+            error: msg,
           });
         }
       }
@@ -82,7 +90,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, fileUrl]);
+  }, [isOpen, fileUrl, retryNonce]);
 
   useEffect(() => {
     if (!isOpen || !pdfDoc || !canvasRef.current) return;
@@ -97,16 +105,30 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         const baseViewport = page.getViewport({ scale: 1 });
         setPageDims({ width: baseViewport.width, height: baseViewport.height });
 
-        const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-        const renderScale = 1.6 * dpr;
+        const isMobile =
+          typeof window !== "undefined" && window.innerWidth < 768;
+        const dpr =
+          typeof window !== "undefined"
+            ? Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2)
+            : 1;
+        let renderScale = isMobile
+          ? Math.min(1.5, dpr * 1.25)
+          : 1.6 * dpr;
+
+        const maxPixels = isMobile ? 3_500_000 : 16_000_000;
+        const baseArea = baseViewport.width * baseViewport.height;
+        if (baseArea > 0 && baseArea * renderScale * renderScale > maxPixels) {
+          renderScale = Math.max(0.5, Math.sqrt(maxPixels / baseArea));
+        }
+
         const viewport = page.getViewport({ scale: renderScale });
 
         const canvas = canvasRef.current;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
 
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
 
         renderTask = page.render({
           canvasContext: ctx,
@@ -114,6 +136,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
           canvas,
         });
         await renderTask.promise;
+        if (!cancelled) setRenderError(null);
       } catch (err: unknown) {
         if (
           err &&
@@ -124,6 +147,13 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
           return;
         }
         console.error("Preview render error:", err);
+        if (!cancelled) {
+          const msg =
+            err instanceof Error && err.message
+              ? err.message
+              : "Unable to render this PDF page.";
+          setRenderError(msg);
+        }
       }
     };
 
@@ -132,7 +162,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [isOpen, pdfDoc, currentPage]);
+  }, [isOpen, pdfDoc, currentPage, retryNonce]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -198,11 +228,30 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
 
             {/* Canvas Body */}
             <div className="flex-1 overflow-auto fid-scrollbar p-4 sm:p-8 flex justify-center items-start">
-              {loadError ? (
-                <div className="fid-paper-card rounded-[20px] p-8 text-center max-w-sm my-auto">
-                  <p className="text-[14px] font-medium text-[#111318]">
-                    {loadError}
-                  </p>
+              {displayError ? (
+                <div className="fid-paper-card rounded-[20px] p-6 sm:p-8 text-center max-w-sm my-auto flex flex-col items-center gap-3.5">
+                  <div className="w-11 h-11 rounded-full bg-[rgba(220,38,38,0.10)] text-[#DC2626] flex items-center justify-center">
+                    <AlertCircle size={20} strokeWidth={1.75} />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[14px] font-medium text-[#111318]">
+                      Unable to display preview
+                    </p>
+                    <p className="text-[12px] text-[rgba(17,19,24,0.60)] break-words">
+                      {displayError}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenderError(null);
+                      setRetryNonce((n) => n + 1);
+                    }}
+                    className="min-h-[40px] px-4 rounded-full bg-[#111318] text-white text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#1E222B] transition-colors cursor-pointer"
+                  >
+                    <RefreshCw size={14} strokeWidth={1.75} />
+                    <span>Retry</span>
+                  </button>
                 </div>
               ) : (
                 <div

@@ -45,12 +45,32 @@ export async function uploadPdfBuffer(
     process.env.BLOB_STORE_ID ||
     process.env.VERCEL
   ) {
-    const blob = await put(`documents/${uniqueName}`, buffer, {
-      access: "public",
-      contentType: "application/pdf",
-      addRandomSuffix: true,
-    });
-    return { url: blob.url, hash };
+    try {
+      const blob = await put(`documents/${uniqueName}`, buffer, {
+        access: "public",
+        contentType: "application/pdf",
+        addRandomSuffix: true,
+      });
+      return { url: blob.url, hash };
+    } catch (err: unknown) {
+      const raw = err instanceof Error ? err.message : "";
+      const lower = raw.toLowerCase();
+      if (lower.includes("token") || lower.includes("unauthorized") || lower.includes("no token")) {
+        throw new StorageConfigError(
+          "Vercel Blob storage requires BLOB_READ_WRITE_TOKEN in your environment variables."
+        );
+      }
+      if (lower.includes("private") || lower.includes("access")) {
+        throw new StorageConfigError(
+          "Vercel Blob store must use Public access. Connect a Public Blob store or recreate it as Public."
+        );
+      }
+      throw new StorageConfigError(
+        raw && raw.length < 160
+          ? raw
+          : "Cloud storage upload failed. Verify your Vercel Blob store configuration."
+      );
+    }
   }
 
   if (process.env.NODE_ENV !== "production") {

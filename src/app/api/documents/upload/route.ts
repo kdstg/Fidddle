@@ -76,6 +76,28 @@ export async function POST(req: Request) {
       );
     }
     console.error("Upload error:", error);
+    const raw = error instanceof Error ? error.message : "";
+    const lower = raw.toLowerCase();
+    if (lower.includes("private") || lower.includes("access")) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Vercel Blob store must use Public access. Connect a Public Blob store for Fidddle.",
+        },
+        { status: 400 }
+      );
+    }
+    if (lower.includes("token") || lower.includes("blob")) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Storage configuration error: check BLOB_READ_WRITE_TOKEN on this server.",
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       {
         success: false,

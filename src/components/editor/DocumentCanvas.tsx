@@ -3,11 +3,11 @@
 import "@/lib/polyfills";
 import React, { useEffect, useRef, useState } from "react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { Calendar, PenTool, Stamp, Type, X } from "lucide-react";
+import { AlertCircle, Calendar, PenTool, RefreshCw, Stamp, Type, X } from "lucide-react";
 import { FieldType, SignatureField } from "@/types/document";
 
 if (typeof window !== "undefined") {
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf-worker-wrapper.mjs";
 }
 
 export type { SignatureField };
@@ -81,7 +81,10 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
     source: File | string;
     pdfDoc: pdfjs.PDFDocumentProxy | null;
     imageUrl: string | null;
+    error: string | null;
   } | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [pageDimensions, setPageDimensions] = useState<{
     width: number;
     height: number;
@@ -90,6 +93,8 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
 
   const pdfDoc = file && loadedAsset?.source === file ? loadedAsset.pdfDoc : null;
   const imageUrl = file && loadedAsset?.source === file ? loadedAsset.imageUrl : null;
+  const loadError = file && loadedAsset?.source === file ? loadedAsset.error : null;
+  const pdfError = loadError || renderError;
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [resizingId, setResizingId] = useState<string | null>(null);
@@ -145,16 +150,39 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
           .getDocument({ url: file })
           .promise.then((doc) => {
             if (cancelled) return;
-            setLoadedAsset({ source: file, pdfDoc: doc, imageUrl: null });
+            setLoadedAsset({
+              source: file,
+              pdfDoc: doc,
+              imageUrl: null,
+              error: null,
+            });
+            setRenderError(null);
             onTotalPagesChange?.(doc.numPages);
           })
-          .catch((err) =>
-            console.warn("Could not load PDF in main canvas:", err)
-          );
+          .catch((err) => {
+            console.warn("Could not load PDF in main canvas:", err);
+            if (cancelled) return;
+            const msg =
+              err instanceof Error && err.message
+                ? err.message
+                : "Could not load this PDF document.";
+            setLoadedAsset({
+              source: file,
+              pdfDoc: null,
+              imageUrl: null,
+              error: msg,
+            });
+          });
       } else {
         Promise.resolve().then(() => {
           if (cancelled) return;
-          setLoadedAsset({ source: file, pdfDoc: null, imageUrl: file });
+          setLoadedAsset({
+            source: file,
+            pdfDoc: null,
+            imageUrl: file,
+            error: null,
+          });
+          setRenderError(null);
           onTotalPagesChange?.(1);
         });
       }
@@ -167,7 +195,13 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
       const url = URL.createObjectURL(file);
       Promise.resolve().then(() => {
         if (cancelled) return;
-        setLoadedAsset({ source: file, pdfDoc: null, imageUrl: url });
+        setLoadedAsset({
+          source: file,
+          pdfDoc: null,
+          imageUrl: url,
+          error: null,
+        });
+        setRenderError(null);
         onTotalPagesChange?.(1);
       });
       return () => {
@@ -182,10 +216,27 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
       try {
         const loadedPdf = await pdfjs.getDocument({ data: typedArray }).promise;
         if (cancelled) return;
-        setLoadedAsset({ source: file, pdfDoc: loadedPdf, imageUrl: null });
+        setLoadedAsset({
+          source: file,
+          pdfDoc: loadedPdf,
+          imageUrl: null,
+          error: null,
+        });
+        setRenderError(null);
         onTotalPagesChange?.(loadedPdf.numPages);
       } catch (err) {
         console.error("Main canvas PDF parse error:", err);
+        if (cancelled) return;
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : "Unable to parse this PDF file.";
+        setLoadedAsset({
+          source: file,
+          pdfDoc: null,
+          imageUrl: null,
+          error: msg,
+        });
       }
     };
     reader.readAsArrayBuffer(file);
@@ -194,9 +245,9 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file]);
+  }, [file, retryNonce]);
 
-  // Render active PDF page sharply using DPR
+  // Render active PDF page sharply using DPR (capped on mobile Safari to avoid canvas OOM)
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
     let renderTask: pdfjs.RenderTask | null = null;
@@ -216,15 +267,26 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
           height: unscaledViewport.height,
         });
 
+        const isMobile =
+          typeof window !== "undefined" && window.innerWidth < 768;
         const dpr =
           typeof window !== "undefined"
-            ? Math.min(window.devicePixelRatio || 1, 2.5)
-            : 2;
-        const renderScale = Math.max(2.0, dpr * 1.5);
+            ? Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2.5)
+            : 1.5;
+        let renderScale = isMobile
+          ? Math.min(1.5, dpr * 1.25)
+          : Math.max(2.0, dpr * 1.5);
+
+        const maxPixels = isMobile ? 3_500_000 : 16_000_000;
+        const baseArea = unscaledViewport.width * unscaledViewport.height;
+        if (baseArea > 0 && baseArea * renderScale * renderScale > maxPixels) {
+          renderScale = Math.max(0.5, Math.sqrt(maxPixels / baseArea));
+        }
+
         const viewport = page.getViewport({ scale: renderScale });
 
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
 
         renderTask = page.render({
           canvasContext: ctx,
@@ -233,6 +295,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
         });
 
         await renderTask.promise;
+        if (!cancelled) setRenderError(null);
       } catch (err: unknown) {
         if (
           err &&
@@ -243,6 +306,13 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
           return;
         }
         console.error("Main canvas render error:", err);
+        if (!cancelled) {
+          const msg =
+            err instanceof Error && err.message
+              ? err.message
+              : "Unable to render this PDF page.";
+          setRenderError(msg);
+        }
       }
     };
 
@@ -252,7 +322,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [pdfDoc, currentPage]);
+  }, [pdfDoc, currentPage, retryNonce]);
 
   // Keyboard delete support in sender mode
   useEffect(() => {
@@ -462,16 +532,44 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`relative bg-[#FFFFFF] shadow-[0_2px_6px_rgba(17,19,24,0.06),0_16px_40px_-10px_rgba(17,19,24,0.12)] border border-[rgba(17,19,24,0.08)] rounded-[4px] my-auto shrink-0 transition-[box-shadow] duration-150 ${placingFieldType
-          ? "cursor-crosshair ring-2 ring-[#1D4ED8] touch-none"
-          : ""
-          }`}
+        className={`relative bg-[#FFFFFF] shadow-[0_2px_6px_rgba(17,19,24,0.06),0_16px_40px_-10px_rgba(17,19,24,0.12)] border border-[rgba(17,19,24,0.08)] rounded-[4px] my-auto shrink-0 transition-[box-shadow] duration-150 ${
+          zoomLevel <= 100 ? "max-w-full" : ""
+        } ${
+          placingFieldType
+            ? "cursor-crosshair ring-2 ring-[#1D4ED8] touch-none"
+            : ""
+        }`}
         style={{
           width: `${displayWidth}px`,
           height: `${displayHeight}px`,
         }}
       >
-        {pdfDoc ? (
+        {pdfError ? (
+          <div className="w-full h-full bg-[#FFFFFF] p-6 sm:p-10 flex flex-col items-center justify-center text-center gap-3.5">
+            <div className="w-11 h-11 rounded-full bg-[rgba(220,38,38,0.10)] text-[#DC2626] flex items-center justify-center">
+              <AlertCircle size={20} strokeWidth={1.75} />
+            </div>
+            <div className="space-y-1 max-w-xs">
+              <p className="text-[14px] font-medium text-[#111318]">
+                Could not display PDF
+              </p>
+              <p className="text-[12px] text-[rgba(17,19,24,0.60)] break-words">
+                {pdfError}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setRenderError(null);
+                setRetryNonce((n) => n + 1);
+              }}
+              className="min-h-[40px] px-4 rounded-full bg-[#111318] text-white text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#1E222B] transition-colors cursor-pointer"
+            >
+              <RefreshCw size={14} strokeWidth={1.75} />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : pdfDoc ? (
           <canvas
             ref={canvasRef}
             className="w-full h-full block rounded-[4px] pointer-events-none"

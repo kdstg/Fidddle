@@ -30,6 +30,7 @@ import {
   normalizeFieldType,
 } from "@/lib/status";
 import { exportSignedPdf } from "@/utils/pdfExporter";
+import { uploadPdfFromClient } from "@/lib/clientUpload";
 
 interface ActiveDraft {
   file: File | string;
@@ -182,21 +183,9 @@ export default function Home() {
         if (typeof activeDraft.file === "string") {
           fileUrl = activeDraft.file;
         } else {
-          const formData = new FormData();
-          formData.append("file", activeDraft.file);
-
-          const uploadRes = await fetch("/api/documents/upload", {
-            method: "POST",
-            body: formData,
-          });
-          const uploadData = await uploadRes.json();
-
-          if (!uploadRes.ok || !uploadData.success) {
-            throw new Error(uploadData.error || "Failed to upload PDF.");
-          }
-
-          fileUrl = uploadData.fileUrl || uploadData.document?.originalFile;
-          documentHash = uploadData.documentHash;
+          const uploaded = await uploadPdfFromClient(activeDraft.file);
+          fileUrl = uploaded.fileUrl;
+          documentHash = uploaded.documentHash;
         }
       }
 
