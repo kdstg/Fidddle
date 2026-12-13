@@ -1,36 +1,28 @@
 import React from "react";
 
-interface GlassContainerProps extends React.HTMLAttributes<HTMLDivElement> {
-    children: React.ReactNode;
-    variant?: "modal" | "floating" | "popover";
-    className?: string;
+export interface GlassContainerProps
+  extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  variant?: "modal" | "floating" | "popover" | "tile";
+  className?: string;
 }
 
 export const GlassContainer: React.FC<GlassContainerProps> = ({
-    children,
-    variant = "floating",
-    className = "",
-    ...props
+  children,
+  variant = "modal",
+  className = "",
+  ...props
 }) => {
-    const radiusStyles = {
-        modal: "rounded-[24px]",
-        floating: "rounded-full",
-        popover: "rounded-[16px]",
-    };
+  const styles: Record<NonNullable<GlassContainerProps["variant"]>, string> = {
+    modal: "rounded-[24px] fid-paper-card",
+    floating: "rounded-full fid-glass-overlay",
+    popover: "rounded-[20px] fid-glass-overlay",
+    tile: "rounded-[18px] fid-recessed-tile",
+  };
 
-    return (
-        <div
-            className={`
-        bg-[#1D1D1D]/90 
-        backdrop-blur-glass 
-        border-[0.5px] border-[#373737] 
-        shadow-2xl shadow-black/40
-        ${radiusStyles[variant]}
-        ${className}
-      `}
-            {...props}
-        >
-            {children}
-        </div>
-    );
+  return (
+    <div className={`${styles[variant]} ${className}`} {...props}>
+      {children}
+    </div>
+  );
 };

@@ -1,259 +1,256 @@
-/* src/components/editor/DemoRunner.tsx */
-import React, { useState, useRef } from "react";
-import Image from "next/image";
-import { SenderWorkspace } from "./SenderWorkspace";
+"use client";
+
+import React, { useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, CheckCircle2, Download, FileText, Upload } from "lucide-react";
+import { SignatureField } from "@/types/document";
+import {
+  SenderConfirmPayload,
+  SenderWorkspace,
+} from "./SenderWorkspace";
 import { RecipientWorkspace } from "./RecipientWorkspace";
-import { SignatureField } from "./DocumentCanvas";
+import { Button } from "@/components/ui/Button";
+import { FidddleLogo } from "@/components/ui/FidddleLogo";
+import { useToast } from "@/components/ui/ToastProvider";
 import { exportSignedPdf } from "@/utils/pdfExporter";
 
 type DemoStep = "upload" | "sender" | "recipient" | "completed";
 
 export const DemoRunner: React.FC = () => {
-    const [step, setStep] = useState<DemoStep>("upload");
-    const [docFile, setDocFile] = useState<File | string | null>(null);
-    const [docName, setDocName] = useState<string>("Contract-Agreement-2026.pdf");
-    const [placedFields, setPlacedFields] = useState<SignatureField[]>([]);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
+  const [step, setStep] = useState<DemoStep>("upload");
+  const [docFile, setDocFile] = useState<File | string | null>(null);
+  const [docName, setDocName] = useState<string>("Fidddle-Sample-Agreement.pdf");
+  const [senderName, setSenderName] = useState<string>("Document Sender");
+  const [recipientName, setRecipientName] = useState<string>("Demo Signer");
+  const [placedFields, setPlacedFields] = useState<SignatureField[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const handleFileChange = (file: File) => {
-        setDocFile(file);
-        setDocName(file.name);
-        setStep("sender");
-    };
+  const handleFileChange = (file: File) => {
+    setDocFile(file);
+    setDocName(file.name);
+    setPlacedFields([]);
+    setStep("sender");
+  };
 
-    const handleUseSampleDoc = () => {
-        setDocFile(null);
-        setDocName("Sample-Document.pdf");
-        setStep("sender");
-    };
+  const handleUseSampleDoc = async () => {
+    try {
+      const res = await fetch("/api/documents/sample");
+      if (!res.ok) throw new Error("Failed to load sample PDF.");
+      const blob = await res.blob();
+      const sampleFile = new File([blob], "Fidddle-Sample-Agreement.pdf", {
+        type: "application/pdf",
+      });
+      handleFileChange(sampleFile);
+    } catch {
+      toast.error("Could not load sample PDF.");
+    }
+  };
 
-    const handleSenderConfirm = (fields: SignatureField[]) => {
-        if (fields.length === 0) {
-            alert("Please add at least one signature block before confirming.");
-            return;
-        }
-        setPlacedFields(fields);
-        setStep("recipient");
-    };
+  const handleSenderConfirm = (payload: SenderConfirmPayload) => {
+    setPlacedFields(payload.fields);
+    setSenderName(payload.senderName);
+    setRecipientName(payload.recipientName);
+    setStep("recipient");
+  };
 
-    const handleRecipientComplete = (signedFields: SignatureField[]) => {
-        setPlacedFields(signedFields);
-        setStep("completed");
-    };
+  const handleRecipientComplete = (signedFields: SignatureField[]) => {
+    setPlacedFields(signedFields);
+    setStep("completed");
+  };
 
-    const handleClearSignatureMemory = () => {
-        if (typeof window !== "undefined") {
-            localStorage.removeItem("kds_saved_user_signature");
-            alert("Cleared saved signature from localStorage!");
-        }
-    };
+  const handleDownload = async () => {
+    try {
+      const result = await exportSignedPdf(docFile, placedFields, docName, {
+        signerName: recipientName,
+        signedAt: new Date().toISOString(),
+      });
+      toast.success(`Downloaded ${result.filename}`);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Could not export PDF.";
+      toast.error(msg);
+    }
+  };
 
-    return (
-        <div className="w-full h-screen bg-[#141414] text-white flex flex-col items-center justify-center relative overflow-hidden select-none font-sans">
-            {/* Top Bar Controls */}
-            <div className="absolute top-4 left-6 z-50 flex items-center gap-3 bg-[#202020]/90 border border-[#373737] backdrop-blur-md px-4 py-2 rounded-full shadow-lg">
-                <span className="text-xs font-mono text-white/50 uppercase tracking-widest">
-                    Mode:
-                </span>
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={() => setStep("upload")}
-                        className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors cursor-pointer ${step === "upload"
-                            ? "bg-[#3C70F2] text-white"
-                            : "bg-white/10 text-white/60 hover:text-white"
-                            }`}
-                    >
-                        0. Select Doc
-                    </button>
-                    <button
-                        onClick={() => docFile && setStep("sender")}
-                        disabled={!docFile && step === "upload"}
-                        className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${step === "sender"
-                            ? "bg-[#3C70F2] text-white"
-                            : "bg-white/10 text-white/60 disabled:opacity-30 disabled:cursor-not-allowed"
-                            }`}
-                    >
-                        1. Sender
-                    </button>
-                    <button
-                        onClick={() => placedFields.length > 0 && setStep("recipient")}
-                        disabled={placedFields.length === 0}
-                        className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${step === "recipient"
-                            ? "bg-[#3C70F2] text-white"
-                            : "bg-white/10 text-white/60 disabled:opacity-30 disabled:cursor-not-allowed"
-                            }`}
-                    >
-                        2. Recipient
-                    </button>
-                </div>
+  return (
+    <div className="min-h-dvh w-full bg-[#F8F9FC] text-[#111318] flex flex-col justify-between p-4 sm:p-8 select-none">
+      {/* Top Bar */}
+      <header className="w-full max-w-[1040px] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[rgba(17,19,24,0.68)] hover:text-[#111318] transition-colors"
+          >
+            <ArrowLeft size={15} strokeWidth={1.75} />
+            <span>Home</span>
+          </Link>
+          <FidddleLogo className="w-[90px] h-auto text-[#111318]" />
+        </div>
 
-                <div className="h-4 w-[1px] bg-[#373737] mx-1" />
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#EAEBF3] border border-[rgba(17,19,24,0.06)]">
+          {(
+            [
+              { id: "upload" as DemoStep, label: "1. Select" },
+              { id: "sender" as DemoStep, label: "2. Place" },
+              { id: "recipient" as DemoStep, label: "3. Sign" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={
+                (item.id === "sender" && !docFile) ||
+                (item.id === "recipient" && placedFields.length === 0)
+              }
+              onClick={() => setStep(item.id)}
+              className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                step === item.id
+                  ? "bg-white text-[#111318] shadow-sm"
+                  : "text-[rgba(17,19,24,0.60)] hover:text-[#111318]"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </header>
 
-                <button
-                    onClick={handleClearSignatureMemory}
-                    className="text-xs text-white/60 hover:text-white transition-colors cursor-pointer"
-                >
-                    Clear Sig Storage
-                </button>
+      {/* Main Content */}
+      <main className="flex-1 flex items-center justify-center py-8">
+        {step === "upload" && (
+          <div className="w-full max-w-[520px] fid-paper-card rounded-[24px] p-6 sm:p-8 flex flex-col items-center text-center gap-5">
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.[0]) handleFileChange(e.target.files[0]);
+              }}
+            />
+
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#1D4ED8]">
+                Local Sandbox
+              </span>
+              <h1 className="text-[22px] font-medium text-[#111318] tracking-[-0.015em]">
+                Test the end-to-end flow
+              </h1>
+              <p className="text-[14px] text-[rgba(17,19,24,0.60)]">
+                Place fields as a sender, sign as a recipient, and download the
+                flattened PDF without saving to the database.
+              </p>
             </div>
 
-            {/* Dropzone Upload */}
-            {step === "upload" && (
-                <div className="relative w-[520px] bg-[#1D1D1D] border border-[#373737] rounded-[24px] p-8 flex flex-col items-center text-center shadow-2xl space-y-6">
-                    <input
-                        type="file"
-                        ref={fileInputRef}
-                        accept="application/pdf, image/png, image/jpeg, image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                            if (e.target.files?.[0]) handleFileChange(e.target.files[0]);
-                        }}
-                    />
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer.files?.[0]) {
+                  handleFileChange(e.dataTransfer.files[0]);
+                }
+              }}
+              className="w-full h-[170px] rounded-[18px] border border-dashed border-[rgba(17,19,24,0.20)] hover:border-[#1D4ED8] bg-[#F4F5FA]/60 flex flex-col items-center justify-center gap-2.5 cursor-pointer transition-colors p-5"
+            >
+              <div className="w-11 h-11 rounded-full bg-white border border-[rgba(17,19,24,0.08)] flex items-center justify-center text-[#111318]/75">
+                <Upload size={18} strokeWidth={1.75} />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[14px] font-medium text-[#111318]">
+                  Click or drop a PDF file
+                </p>
+                <p className="text-[12px] text-[rgba(17,19,24,0.48)]">
+                  Runs completely in-browser
+                </p>
+              </div>
+            </div>
 
-                    <div className="space-y-2">
-                        <h2 className="font-sans font-medium text-[22px] text-white tracking-tight">
-                            Start Demo Run
-                        </h2>
-                        <p className="font-sans font-light text-[14px] text-white/60">
-                            Upload a document to test field placement and signature execution.
-                        </p>
-                    </div>
+            <Button
+              variant="stone"
+              size="lg"
+              onClick={handleUseSampleDoc}
+              icon={<FileText size={16} strokeWidth={1.75} />}
+              className="w-full"
+            >
+              Use Sample Agreement PDF
+            </Button>
+          </div>
+        )}
 
-                    <div
-                        onClick={() => fileInputRef.current?.click()}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                            e.preventDefault();
-                            if (e.dataTransfer.files?.[0]) {
-                                handleFileChange(e.dataTransfer.files[0]);
-                            }
-                        }}
-                        className="w-full h-[180px] border-2 border-dashed border-[#373737] hover:border-[#3C70F2] rounded-[16px] bg-[#202020] flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors p-6 group"
-                    >
-                        <div className="w-12 h-12 rounded-full bg-[#1D1D1D] border border-[#373737] flex items-center justify-center group-hover:scale-105 transition-transform">
-                            <Image
-                                src="/icon-upload.svg"
-                                alt="Upload"
-                                width={20}
-                                height={20}
-                                className="opacity-70 group-hover:opacity-100"
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <span className="font-sans font-medium text-[15px] text-white block">
-                                Click or drag & drop a file
-                            </span>
-                            <span className="font-sans font-light text-[12px] text-white/40 block">
-                                Supports PDF, PNG, JPG, or WebP
-                            </span>
-                        </div>
-                    </div>
+        {step === "completed" && (
+          <div className="w-full max-w-[480px] fid-paper-card rounded-[24px] p-7 sm:p-8 flex flex-col items-center text-center gap-5">
+            <div className="w-12 h-12 rounded-full bg-[rgba(21,128,61,0.10)] text-[#15803D] flex items-center justify-center">
+              <CheckCircle2 size={24} strokeWidth={1.75} />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-[20px] font-medium text-[#111318] tracking-[-0.015em]">
+                Document Executed
+              </h2>
+              <p className="text-[14px] text-[rgba(17,19,24,0.60)]">
+                Signatures and fields are ready to be flattened into{" "}
+                <span className="font-medium text-[#111318]">{docName}</span>.
+              </p>
+            </div>
 
-                    <div className="w-full flex items-center gap-3">
-                        <div className="h-[1px] flex-1 bg-[#373737]/60" />
-                        <span className="text-xs text-white/40 uppercase tracking-widest font-mono">
-                            or
-                        </span>
-                        <div className="h-[1px] flex-1 bg-[#373737]/60" />
-                    </div>
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={handleDownload}
+              icon={<Download size={16} strokeWidth={1.75} />}
+              className="w-full"
+            >
+              Download Signed PDF
+            </Button>
 
-                    <button
-                        onClick={handleUseSampleDoc}
-                        className="w-full h-[48px] bg-[#252525] border border-[#373737] hover:bg-[#303030] rounded-full text-white font-sans font-medium text-[15px] transition-all cursor-pointer active:scale-95"
-                    >
-                        Use Sample Blank Canvas
-                    </button>
-                </div>
-            )}
+            <div className="flex items-center gap-2 w-full">
+              <Button
+                variant="stone"
+                size="md"
+                onClick={() => setStep("upload")}
+                className="flex-1"
+              >
+                New Document
+              </Button>
+              <Button
+                variant="paper"
+                size="md"
+                onClick={() => setStep("recipient")}
+                className="flex-1"
+              >
+                Back to Signer
+              </Button>
+            </div>
+          </div>
+        )}
+      </main>
 
-            {/* Step 1: Sender Workspace */}
-            {step === "sender" && (
-                <SenderWorkspace
-                    file={docFile}
-                    documentName={docName}
-                    initialFields={placedFields}
-                    onConfirm={handleSenderConfirm}
-                    onClose={() => setStep("upload")}
-                />
-            )}
+      {step === "sender" && (
+        <SenderWorkspace
+          file={docFile}
+          documentName={docName}
+          initialFields={placedFields}
+          onConfirm={handleSenderConfirm}
+          onClose={() => setStep("upload")}
+        />
+      )}
 
-            {/* Step 2: Recipient Workspace */}
-            {step === "recipient" && (
-                <RecipientWorkspace
-                    file={docFile}
-                    documentName={docName}
-                    senderName="Alex Rivera"
-                    senderCompany="Acme Corp"
-                    initialFields={placedFields}
-                    onCompleteDocument={handleRecipientComplete}
-                    onClose={() => setStep("sender")}
-                />
-            )}
+      {step === "recipient" && (
+        <RecipientWorkspace
+          file={docFile}
+          documentName={docName}
+          senderName={senderName}
+          recipientName={recipientName}
+          initialFields={placedFields}
+          onCompleteDocument={handleRecipientComplete}
+          onClose={() => setStep("sender")}
+        />
+      )}
 
-            {/* Step 3: Completed Screen with Download Trigger */}
-            {step === "completed" && (
-                <div className="relative w-[500px] bg-[#1D1D1D] border border-[#373737] rounded-[24px] p-8 flex flex-col items-center text-center shadow-2xl space-y-6">
-                    <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center">
-                        <svg
-                            width="28"
-                            height="28"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="#10B981"
-                            strokeWidth="3"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                    </div>
-
-                    <div className="space-y-2">
-                        <h2 className="font-sans font-medium text-[22px] text-white tracking-tight">
-                            Document Fully Executed!
-                        </h2>
-                        <p className="font-sans font-light text-[14px] text-white/60">
-                            Signatures have been captured and flattened onto the document.
-                        </p>
-                    </div>
-
-                    <button
-                        onClick={() => exportSignedPdf(docFile, placedFields, docName)}
-                        className="w-full h-[52px] bg-[#3C70F2] hover:bg-[#3C70F2]/90 rounded-full text-white font-sans font-medium text-[16px] shadow-[0_6px_20px_rgba(60,112,242,0.4)] transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2.5"
-                    >
-                        <svg
-                            width="20"
-                            height="20"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                            <polyline points="7 10 12 15 17 10" />
-                            <line x1="12" y1="15" x2="12" y2="3" />
-                        </svg>
-                        <span>Download Signed PDF</span>
-                    </button>
-
-                    <div className="flex items-center gap-3 w-full pt-1">
-                        <button
-                            onClick={() => setStep("upload")}
-                            className="flex-1 h-[44px] bg-[#252525] border border-[#373737] hover:bg-[#303030] rounded-full text-white/80 hover:text-white font-sans font-medium text-[14px] transition-all cursor-pointer active:scale-95"
-                        >
-                            Upload New Doc
-                        </button>
-                        <button
-                            onClick={() => setStep("recipient")}
-                            className="flex-1 h-[44px] bg-[#252525] border border-[#373737] hover:bg-[#303030] rounded-full text-white/80 hover:text-white font-sans font-medium text-[14px] transition-all cursor-pointer active:scale-95"
-                        >
-                            Back to Recipient
-                        </button>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
+      <footer className="text-center text-[12px] text-[rgba(17,19,24,0.48)]">
+        Fidddle Sandbox Mode
+      </footer>
+    </div>
+  );
 };

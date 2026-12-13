@@ -1,6 +1,6 @@
 datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 generator client {
@@ -9,30 +9,35 @@ generator client {
 
 model Document {
   id            String           @id @default(cuid())
+  ownerId       String?
   title         String
-  originalFile  String           // URL or storage path to original PDF
-  completedFile String?          // URL to final flattened signed PDF
-  status        String           @default("DRAFT") // DRAFT, PENDING, COMPLETED
+  originalFile  String
+  completedFile String?
+  senderName    String           @default("Document Sender")
+  senderEmail   String?
+  status        String           @default("pending") // "draft" | "pending" | "signed" | "revoked"
+  documentHash  String?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
   recipients    Recipient[]
   fields        SignatureField[]
 
+  @@index([ownerId])
   @@map("documents")
 }
 
 model Recipient {
-  id          String          @id @default(cuid())
-  documentId  String
-  document    Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  name        String
-  email       String
-  token       String          @unique @default(cuid())
-  status      String          @default("WAITING") // WAITING, SIGNED
-  signedAt    DateTime?
+  id         String           @id @default(cuid())
+  documentId String
+  document   Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  name       String
+  email      String
+  token      String           @unique @default(cuid())
+  status     String           @default("pending") // "pending" | "signed"
+  signedAt   DateTime?
 
-  fields      SignatureField[]
+  fields     SignatureField[]
 
   @@map("recipients")
 }
@@ -44,14 +49,15 @@ model SignatureField {
   recipientId    String?
   recipient      Recipient? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
 
+  type           String     @default("signature") // "signature" | "initials" | "date" | "text"
   page           Int
-  x              Float      // Percentage relative to page width
-  y              Float      // Percentage relative to page height
-  width          Float      // Percentage relative to page width
-  height         Float      // Percentage relative to page height
-  label          String?    @default("Signature Line")
+  x              Float      // Percentage 0..100 relative to page width
+  y              Float      // Percentage 0..100 relative to page height
+  width          Float      // Percentage 0..100 relative to page width
+  height         Float      // Percentage 0..100 relative to page height
+  label          String?    @default("Signature")
   isSigned       Boolean    @default(false)
-  signatureValue String?    // Base64 charcoal PNG string
+  signatureValue String?    // Base64 PNG for signature/initials, plain string for date/text
 
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt

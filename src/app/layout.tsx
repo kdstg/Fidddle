@@ -1,19 +1,10 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import localFont from "next/font/local";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-// Configure Alkaline Test local font family mapping all weight files
 const alkalineTest = localFont({
   src: [
     {
@@ -47,8 +38,15 @@ const alkalineTest = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Fidddle — Zero-Trail E-Signatures",
-  description: "Send, sign, and seal agreements in seconds. Simple and Secure",
+  title: "Fidddle — Send, sign, and seal agreements in seconds",
+  description:
+    "Send, sign, and seal PDF agreements in seconds with archival-grade clarity and instant link sharing.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#F8F9FC",
 };
 
 export default function RootLayout({
@@ -59,10 +57,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${alkalineTest.variable} h-full antialiased`}
+      className={`${GeistSans.variable} ${GeistMono.variable} ${alkalineTest.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#202020] text-white overflow-hidden">
-        {children}
+      <body className="min-h-dvh flex flex-col bg-[#F8F9FC] text-[#111318]">
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );
