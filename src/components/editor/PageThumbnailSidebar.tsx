@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
+  createPdfDocumentTask,
   loadPdfJs,
   type PDFDocumentProxy,
   type RenderTask,
@@ -44,7 +45,7 @@ export const PageThumbnailSidebar: React.FC<PageThumbnailSidebarProps> = ({
         file.startsWith("http")
       ) {
         loadPdfJs()
-          .then((pdfjs) => pdfjs.getDocument({ url: file }).promise)
+          .then((pdfjs) => createPdfDocumentTask(pdfjs, file).promise)
           .then((doc) => {
             if (!cancelled) {
               setLoadedAsset({ source: file, pdfDoc: doc, imageUrl: null });
@@ -78,20 +79,20 @@ export const PageThumbnailSidebar: React.FC<PageThumbnailSidebarProps> = ({
       };
     }
 
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const typedArray = new Uint8Array(e.target?.result as ArrayBuffer);
+    (async () => {
       try {
+        const buffer = await file.arrayBuffer();
+        if (cancelled) return;
+        const bytes = new Uint8Array(buffer);
         const pdfjs = await loadPdfJs();
-        const loadedPdf = await pdfjs.getDocument({ data: typedArray }).promise;
+        const loadedPdf = await createPdfDocumentTask(pdfjs, bytes).promise;
         if (!cancelled) {
           setLoadedAsset({ source: file, pdfDoc: loadedPdf, imageUrl: null });
         }
       } catch (err) {
         console.error("Sidebar PDF parse error:", err);
       }
-    };
-    reader.readAsArrayBuffer(file);
+    })();
 
     return () => {
       cancelled = true;
@@ -236,7 +237,6 @@ const ThumbnailCanvas: React.FC<{
         renderTask = page.render({
           canvasContext: context,
           viewport,
-          canvas,
         });
 
         await renderTask.promise;

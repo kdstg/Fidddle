@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, Calendar, PenTool, RefreshCw, Stamp, Type, X } from "lucide-react";
+import { AlertCircle, Calendar, Loader2, PenTool, RefreshCw, Stamp, Type, X } from "lucide-react";
 import { FieldType, SignatureField } from "@/types/document";
 import {
+  createPdfDocumentTask,
   loadPdfJs,
   type PDFDocumentProxy,
   type RenderTask,
@@ -83,6 +84,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
     error: string | null;
   } | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [isRenderingPage, setIsRenderingPage] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const [pageDimensions, setPageDimensions] = useState<{
     width: number;
@@ -146,7 +148,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
         file.startsWith("http")
       ) {
         loadPdfJs()
-          .then((pdfjs) => pdfjs.getDocument({ url: file }).promise)
+          .then((pdfjs) => createPdfDocumentTask(pdfjs, file).promise)
           .then((doc) => {
             if (cancelled) return;
             setLoadedAsset({
@@ -209,12 +211,13 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
       };
     }
 
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const typedArray = new Uint8Array(e.target?.result as ArrayBuffer);
+    (async () => {
       try {
+        const buffer = await file.arrayBuffer();
+        if (cancelled) return;
+        const bytes = new Uint8Array(buffer);
         const pdfjs = await loadPdfJs();
-        const loadedPdf = await pdfjs.getDocument({ data: typedArray }).promise;
+        const loadedPdf = await createPdfDocumentTask(pdfjs, bytes).promise;
         if (cancelled) return;
         setLoadedAsset({
           source: file,
@@ -230,7 +233,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
         const msg =
           err instanceof Error && err.message
             ? err.message
-            : "Unable to parse this PDF file.";
+            : "Unable to read this PDF file.";
         setLoadedAsset({
           source: file,
           pdfDoc: null,
@@ -238,8 +241,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
           error: msg,
         });
       }
-    };
-    reader.readAsArrayBuffer(file);
+    })();
 
     return () => {
       cancelled = true;
@@ -255,6 +257,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
 
     const renderPage = async () => {
       try {
+        setIsRenderingPage(true);
         const page = await pdfDoc.getPage(currentPage);
         if (cancelled || !canvasRef.current) return;
         const canvas = canvasRef.current;
@@ -291,11 +294,13 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
         renderTask = page.render({
           canvasContext: ctx,
           viewport,
-          canvas,
         });
 
         await renderTask.promise;
-        if (!cancelled) setRenderError(null);
+        if (!cancelled) {
+          setRenderError(null);
+          setIsRenderingPage(false);
+        }
       } catch (err: unknown) {
         if (
           err &&
@@ -312,6 +317,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
               ? err.message
               : "Unable to render this PDF page.";
           setRenderError(msg);
+          setIsRenderingPage(false);
         }
       }
     };
@@ -570,10 +576,24 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
             </button>
           </div>
         ) : pdfDoc ? (
-          <canvas
-            ref={canvasRef}
-            className="w-full h-full block rounded-[4px] pointer-events-none"
-          />
+          <>
+            <canvas
+              ref={canvasRef}
+              className="w-full h-full block rounded-[4px] pointer-events-none"
+            />
+            {isRenderingPage && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
+                <div className="fid-glass-overlay rounded-full px-3.5 py-2 flex items-center gap-2 text-[12px] font-medium text-[#111318]">
+                  <Loader2
+                    size={14}
+                    strokeWidth={1.75}
+                    className="animate-spin text-[#1D4ED8]"
+                  />
+                  <span>Rendering page...</span>
+                </div>
+              </div>
+            )}
+          </>
         ) : imageUrl ? (
           <img
             src={imageUrl}

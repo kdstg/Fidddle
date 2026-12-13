@@ -1,4 +1,4 @@
-/* Lightweight ES2024 Promise polyfills for older iOS / Safari WebKit (iOS 16/17) */
+/* Lightweight ES2024 Promise & AbortSignal polyfills for older iOS / Safari WebKit (iOS 16/17) */
 
 interface PromiseWithResolversResult<T> {
   promise: Promise<T>;
@@ -42,6 +42,43 @@ if (typeof promiseTarget.try === "undefined") {
       }
     });
   };
+}
+
+if (typeof AbortSignal !== "undefined") {
+  const abortSignalTarget = AbortSignal as unknown as {
+    any?: (signals: Iterable<AbortSignal>) => AbortSignal;
+  };
+
+  if (typeof abortSignalTarget.any === "undefined") {
+    abortSignalTarget.any = function (signals: Iterable<AbortSignal>): AbortSignal {
+      const controller = new AbortController();
+      const signalList = Array.from(signals);
+
+      for (const sig of signalList) {
+        if (sig.aborted) {
+          controller.abort(sig.reason);
+          return controller.signal;
+        }
+      }
+
+      const cleanup = () => {
+        for (const sig of signalList) {
+          sig.removeEventListener("abort", onAbort);
+        }
+      };
+
+      const onAbort = function (this: AbortSignal) {
+        controller.abort(this.reason);
+        cleanup();
+      };
+
+      for (const sig of signalList) {
+        sig.addEventListener("abort", onAbort, { once: true });
+      }
+
+      return controller.signal;
+    };
+  }
 }
 
 export {};

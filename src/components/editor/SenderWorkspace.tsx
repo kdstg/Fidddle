@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
@@ -41,6 +41,18 @@ export interface SenderWorkspaceProps {
 
 const FID_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia("(min-width: 768px)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia("(min-width: 768px)").matches,
+    () => false
+  );
+}
+
 const FIELD_TOOLS: Array<{
   type: FieldType;
   label: string;
@@ -61,6 +73,7 @@ export const SenderWorkspace: React.FC<SenderWorkspaceProps> = ({
   onClose,
 }) => {
   const toast = useToast();
+  const isDesktop = useIsDesktop();
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [zoomLevel, setZoomLevel] = useState(100);
@@ -260,12 +273,14 @@ export const SenderWorkspace: React.FC<SenderWorkspaceProps> = ({
 
       {/* Main Drafting Body */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
-        <PageThumbnailSidebar
-          file={file}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onSelectPage={setCurrentPage}
-        />
+        {isDesktop && (
+          <PageThumbnailSidebar
+            file={file}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onSelectPage={setCurrentPage}
+          />
+        )}
 
         <main className="flex-1 min-w-0 h-full relative flex flex-col overflow-hidden">
           {/* Active Placement Banner */}

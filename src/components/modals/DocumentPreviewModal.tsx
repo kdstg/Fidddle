@@ -7,6 +7,7 @@ import { SignatureField } from "@/types/document";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import {
+  createPdfDocumentTask,
   loadPdfJs,
   type PDFDocumentProxy,
   type RenderTask,
@@ -59,10 +60,10 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         const pdfjs = await loadPdfJs();
         let doc: PDFDocumentProxy;
         if (typeof fileUrl === "string") {
-          doc = await pdfjs.getDocument({ url: fileUrl }).promise;
+          doc = await createPdfDocumentTask(pdfjs, fileUrl).promise;
         } else {
           const buf = await fileUrl.arrayBuffer();
-          doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+          doc = await createPdfDocumentTask(pdfjs, new Uint8Array(buf)).promise;
         }
         if (!cancelled) {
           setLoadedDoc({ source: fileUrl, doc, error: null });
@@ -133,7 +134,6 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         renderTask = page.render({
           canvasContext: ctx,
           viewport,
-          canvas,
         });
         await renderTask.promise;
         if (!cancelled) setRenderError(null);

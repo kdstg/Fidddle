@@ -35,3 +35,15 @@ export async function loadPdfJs(): Promise<PdfJsLib> {
 
   return cachedPromise;
 }
+
+export function createPdfDocumentTask(
+  pdfjs: PdfJsLib,
+  source: string | Uint8Array
+) {
+  return pdfjs.getDocument({
+    ...(typeof source === "string" ? { url: source } : { data: source }),
+    isOffscreenCanvasSupported: false,
+    isImageDecoderSupported: false,
+    useSystemFonts: true,
+  });
+}

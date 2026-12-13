@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -46,6 +46,18 @@ const LOCAL_STORAGE_SIG_KEY = "fidddle_saved_user_signature";
 const LEGACY_SIG_KEY = "kds_saved_user_signature";
 const FID_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia("(min-width: 768px)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia("(min-width: 768px)").matches,
+    () => false
+  );
+}
+
 export const RecipientWorkspace: React.FC<RecipientWorkspaceProps> = ({
   file,
   documentName = "Agreement.pdf",
@@ -59,6 +71,7 @@ export const RecipientWorkspace: React.FC<RecipientWorkspaceProps> = ({
   onClose,
 }) => {
   const toast = useToast();
+  const isDesktop = useIsDesktop();
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [zoomLevel, setZoomLevel] = useState(100);
@@ -471,12 +484,14 @@ export const RecipientWorkspace: React.FC<RecipientWorkspaceProps> = ({
 
       {/* Main Drafting Body */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
-        <PageThumbnailSidebar
-          file={file}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onSelectPage={setCurrentPage}
-        />
+        {isDesktop && (
+          <PageThumbnailSidebar
+            file={file}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onSelectPage={setCurrentPage}
+          />
+        )}
 
         <main className="flex-1 min-w-0 h-full relative overflow-hidden">
           <DocumentCanvas
