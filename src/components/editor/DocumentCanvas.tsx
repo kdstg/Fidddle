@@ -1,14 +1,13 @@
 "use client";
 
-import "@/lib/polyfills";
 import React, { useEffect, useRef, useState } from "react";
-import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { AlertCircle, Calendar, PenTool, RefreshCw, Stamp, Type, X } from "lucide-react";
 import { FieldType, SignatureField } from "@/types/document";
-
-if (typeof window !== "undefined") {
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf-worker-wrapper.mjs";
-}
+import {
+  loadPdfJs,
+  type PDFDocumentProxy,
+  type RenderTask,
+} from "@/lib/pdfjs";
 
 export type { SignatureField };
 
@@ -79,7 +78,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
 
   const [loadedAsset, setLoadedAsset] = useState<{
     source: File | string;
-    pdfDoc: pdfjs.PDFDocumentProxy | null;
+    pdfDoc: PDFDocumentProxy | null;
     imageUrl: string | null;
     error: string | null;
   } | null>(null);
@@ -146,9 +145,9 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
         file.startsWith("/") ||
         file.startsWith("http")
       ) {
-        pdfjs
-          .getDocument({ url: file })
-          .promise.then((doc) => {
+        loadPdfJs()
+          .then((pdfjs) => pdfjs.getDocument({ url: file }).promise)
+          .then((doc) => {
             if (cancelled) return;
             setLoadedAsset({
               source: file,
@@ -214,6 +213,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
     reader.onload = async (e) => {
       const typedArray = new Uint8Array(e.target?.result as ArrayBuffer);
       try {
+        const pdfjs = await loadPdfJs();
         const loadedPdf = await pdfjs.getDocument({ data: typedArray }).promise;
         if (cancelled) return;
         setLoadedAsset({
@@ -250,7 +250,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
   // Render active PDF page sharply using DPR (capped on mobile Safari to avoid canvas OOM)
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
-    let renderTask: pdfjs.RenderTask | null = null;
+    let renderTask: RenderTask | null = null;
     let cancelled = false;
 
     const renderPage = async () => {

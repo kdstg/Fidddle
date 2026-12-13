@@ -1,17 +1,16 @@
 "use client";
 
-import "@/lib/polyfills";
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { AlertCircle, ChevronLeft, ChevronRight, Download, RefreshCw, X } from "lucide-react";
 import { SignatureField } from "@/types/document";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-
-if (typeof window !== "undefined") {
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf-worker-wrapper.mjs";
-}
+import {
+  loadPdfJs,
+  type PDFDocumentProxy,
+  type RenderTask,
+} from "@/lib/pdfjs";
 
 export interface DocumentPreviewModalProps {
   isOpen: boolean;
@@ -35,7 +34,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [loadedDoc, setLoadedDoc] = useState<{
     source: string | File;
-    doc: pdfjs.PDFDocumentProxy | null;
+    doc: PDFDocumentProxy | null;
     error: string | null;
   } | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -57,7 +56,8 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
 
     const load = async () => {
       try {
-        let doc: pdfjs.PDFDocumentProxy;
+        const pdfjs = await loadPdfJs();
+        let doc: PDFDocumentProxy;
         if (typeof fileUrl === "string") {
           doc = await pdfjs.getDocument({ url: fileUrl }).promise;
         } else {
@@ -94,7 +94,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !pdfDoc || !canvasRef.current) return;
-    let renderTask: pdfjs.RenderTask | null = null;
+    let renderTask: RenderTask | null = null;
     let cancelled = false;
 
     const render = async () => {

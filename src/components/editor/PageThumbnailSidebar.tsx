@@ -1,12 +1,11 @@
 "use client";
 
-import "@/lib/polyfills";
 import React, { useEffect, useRef, useState } from "react";
-import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-
-if (typeof window !== "undefined") {
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf-worker-wrapper.mjs";
-}
+import {
+  loadPdfJs,
+  type PDFDocumentProxy,
+  type RenderTask,
+} from "@/lib/pdfjs";
 
 export interface PageThumbnailSidebarProps {
   file?: File | string | null;
@@ -25,7 +24,7 @@ export const PageThumbnailSidebar: React.FC<PageThumbnailSidebarProps> = ({
 }) => {
   const [loadedAsset, setLoadedAsset] = useState<{
     source: File | string;
-    pdfDoc: pdfjs.PDFDocumentProxy | null;
+    pdfDoc: PDFDocumentProxy | null;
     imageUrl: string | null;
   } | null>(null);
 
@@ -44,9 +43,9 @@ export const PageThumbnailSidebar: React.FC<PageThumbnailSidebarProps> = ({
         file.startsWith("/") ||
         file.startsWith("http")
       ) {
-        pdfjs
-          .getDocument({ url: file })
-          .promise.then((doc) => {
+        loadPdfJs()
+          .then((pdfjs) => pdfjs.getDocument({ url: file }).promise)
+          .then((doc) => {
             if (!cancelled) {
               setLoadedAsset({ source: file, pdfDoc: doc, imageUrl: null });
             }
@@ -83,6 +82,7 @@ export const PageThumbnailSidebar: React.FC<PageThumbnailSidebarProps> = ({
     reader.onload = async (e) => {
       const typedArray = new Uint8Array(e.target?.result as ArrayBuffer);
       try {
+        const pdfjs = await loadPdfJs();
         const loadedPdf = await pdfjs.getDocument({ data: typedArray }).promise;
         if (!cancelled) {
           setLoadedAsset({ source: file, pdfDoc: loadedPdf, imageUrl: null });
@@ -210,13 +210,13 @@ export const PageThumbnailSidebar: React.FC<PageThumbnailSidebarProps> = ({
 };
 
 const ThumbnailCanvas: React.FC<{
-  pdfDoc: pdfjs.PDFDocumentProxy;
+  pdfDoc: PDFDocumentProxy;
   pageNum: number;
 }> = ({ pdfDoc, pageNum }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    let renderTask: pdfjs.RenderTask | null = null;
+    let renderTask: RenderTask | null = null;
     let isCancelled = false;
 
     const renderThumbnail = async () => {
